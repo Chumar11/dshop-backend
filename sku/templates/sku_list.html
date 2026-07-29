@@ -1,0 +1,345 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block body %}
+<script src="https://code.jquery.com/jquery-3.4.1.js"></script>
+<link rel="stylesheet" href="{% static 'new_css/sku_list.css' %}">
+<div class="main-div">
+    <div class="container">
+        <div class="row">
+            <div class="col-4">
+                <h1 style="font-size:18px;padding:15px;margin-left:5%;">SKU List</h1>
+            </div>
+            <div class="col-8">
+                <div class="page-header float-end" style="margin-right: 5%">
+                    <div class="page-title">
+                        <ol class="breadcrumb text-right">
+                            <li><a style="text-decoration: none;color: #878787;" href="/">Dashboard</a></li>
+                            <li class="active">SKU List</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" >
+            <div class="col-12">
+                <button id="add-button" style="margin-right: 4.5%;" class="btn btn-primary rounded add-button-custom" data-bs-toggle="modal" data-bs-target="#skuList" class="glyphicon glyphicon-filter">Add New</button>
+            </div>
+        </div>
+        <!-- ~~~ MODAL Start for ADD button ~~~ -->
+        <div class="modal fade" id="skuList" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel"
+             aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="exampleModalLabel" style="font-size: 1.25rem;font-weight: 600;">Add
+                            New </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div>
+                            <form action="/sku/new/" method="POST">{% csrf_token %}
+                                {{form.sku_type | as_crispy_field}}
+                                <button id="modal-submit-button" style="margin-top: 2%;" type="submit" class="btn btn-primary rounded">Submit</button>
+                            </form>    
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>            
+        <!-- ~~~ MODAL End for ADD button ~~~ -->
+        <!-- ~~~ Filtering Start ~~~ -->
+        <form action="" method="POST" id="filter-form">{% csrf_token %}
+                <div class="jumbotron" style="margin-right: 4.5%;" >
+                        <h5 class="font-weight-light text-center engraved mt-3" id="filter-head">F I L T E R</h5>
+                        <div style="font-size: 10px;color: black;" class="text-center">(By Default SKU parts will disaplayed.!!!)</div>
+                    <div class="row">
+                        <div class="col-3 label-white">
+                            {{ form.sku_type|as_crispy_field }}
+                        </div>
+                        <div class="col-3 label-white">
+                            {{ form.date_type|as_crispy_field }}
+                        </div>
+                        <div class="col-3 label-white">
+                            {{ form.start_date|as_crispy_field }}
+                        </div>
+                        <div class="col-3 label-white">
+                            {{ form.end_date|as_crispy_field }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 label-white " align:right;>
+                            {{ form.rma_number|as_crispy_field }}
+                        </div>
+                        <div class="col-6 label-white">
+                            {{ form.sku|as_crispy_field }}
+                        </div>
+                    </div>    
+                    <div class="row" style="margin-top:10px;">
+                        <div class="col-12">
+                            <div class="pull-right">
+                                <button class="btn btn-danger rounded" id="apply_button" type="button"><i class="fa fa-paper-plane fa-lg" aria-hidden="true"> </i> Apply </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        <!-- ~~~ Filtering Ends ~~~ -->
+        <!-- ~~~ Data Table Starts ~~~ -->
+        <div>
+            <div class="content mt-3">
+                <div class="col-sm-12">
+                    <div class="table-responsive">
+                        {% if type == "sku_template" %}   
+                            <table class="table table-striped table-bordered" id="skuListTable">
+                                <thead class="table-dark"> 
+                                <tr>
+                                    <th scope="col"> Template Name</th>
+                                    <th scope="col">Date Created</th>
+                                    <th scope="col">Date Updated</th>
+                                    <th scope="col">User</th>
+                                </thead>
+                                <tbody>
+                                    {% for item in content %}
+                                    <tr>
+                                        <th scope="col">{{ item.template_name}}</th>
+                                        <th scope="col">{{ item.date_created |date:"M d, Y h:i A"}}</th>
+                                        {% if item.date_updated %}
+                                            <th scope="col">{{ item.date_updated }}</th>
+                                        {% else %}    
+                                            <th scope="col"><i>Not Yet Updated</i></th>
+                                        {% endif %}    
+                                        <th scope="col">{{item.staff_username}}</th>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>    
+                            {% elif type == "sku_part" %}
+                            <table class="table table-striped table-bordered" id="skuPartList">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th scope="col">Part Name</th>
+                                    <th scope="col">SKU</th>
+                                    <th scope="col">Date Created</th>
+                                    <th scope="col">Price</th>
+                                </tr>    
+                                </thead>
+                                <tbody>
+                                    {% for item in content %}
+                                    <tr>
+                                        <th scope="col">{{ item.part_name}}</th>
+                                        <th scope="col">{{ item.sku }}</th>
+                                        <th scope="col">{{ item.date_created |date:"M d, Y h:i A" }}</th>
+                                        <th scope="col">{{ item.price }}</th>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>    
+                            {% elif type == "sku_container" %}
+                            <table class="table table-striped table-bordered" id="skuContainerList">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th scope="col">Container Name</th>
+                                    <th scope="col">Product</th>
+                                    <th scope="col">Date Created</th>
+                                    <th scope="col">Staff User</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in content %}
+                                    <tr>
+                                        <th scope="col">{{ item.container_name}}</th>
+                                        <th scope="col">{{ item.product.name }}</th>
+                                        <th scope="col">{{ item.date_created |date:"M d, Y h:i A" }}</th>
+                                        <th scope="col">{{ item.staff_user }}</th>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            {% elif rma_table  %}
+                            <table class="table table-striped table-bordered" id="skuRmaList">
+                                 <thead class="table-dark">
+                                    <tr>
+                                        <th scope="col">Order ID</th>
+                                        <th scope="col">RMA ID</th>
+                                        <th scope="col">RMA Status</th>
+                                        <th scope="col">RMA Outcome</th>
+                                        <th scope="col">Date Created</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in rma_content %}
+                                        <tr>
+                                            <th scope="col">{{ item.order_id}}</th>
+                                            <th scope="col">{{ item.rma_id }}</th>
+                                            <th scope="col">{{ item.rma_status }}</th>
+                                            <th scope="col">{{ item.rma_outcome }}</th>
+                                            <th scope="col">{{ item.date_issued |date:"M d, Y h:i A" }}</th>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                            </table>
+                            {% else %}
+                            <table class="table table-striped table-bordered" id="skuNormalList">
+                            <thead class="table-dark">
+                                    <tr>
+                                            <th scope="col">Part Name</th>
+                                            <th scope="col">SKU</th>
+                                            <th scope="col">Date Created</th>
+                                            <th scope="col">Price</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in content %}
+                                            <tr>
+                                                <th scope="col">{{ item.part_name}}</th>
+                                                <th scope="col">{{ item.sku }}</th>
+                                                <th scope="col">{{ item.date_created |date:"M d, Y h:i A" }}</th>
+                                                <th scope="col">{{ item.price }}</th>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                </table>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- ~~~ Data Table Ends ~~~ -->
+    </div>
+</div>
+<script>
+    $(document).ready(function(){
+        $('div.dt-button-collection a').addClass('active');
+        $(document).scrollTop(0);
+        $(window).on('load',function(){
+            $('select[name="sku_type"]').val('');
+            $('#id_date_type').val('');
+            $('#start_date').val('');
+            $('#end_date').val('');
+            $('#id_rma_number').val('');
+            $('#id_staff_username').val('');
+            $('#id_sku').val('');
+        })
+
+        console.log('{{ type }}')
+        toastr.options = {
+                "closeButton": false,
+                "debug": false,
+                "newestOnTop": false,
+                "progressBar": false,
+                "positionClass": "toast-bottom-right",
+                "preventDuplicates": false,
+                "onclick": null,
+                "showDuration": "2000",
+                "hideDuration": "1000",
+                "timeOut": "2000",
+                "extendedTimeOut": "1000",
+                "showEasing": "swing",
+                "hideEasing": "linear",
+                "showMethod": "fadeIn",
+                "hideMethod": "fadeOut"
+            };
+            {% if messages %}
+                {% for message in messages %}
+                    {% if message.tags == 'success' %}
+                        toastr.success('{{ message }}', 'SKU');
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+    })
+    // ~~~ start date enable only when date type selected. ~~~
+    $('#id_date_type').on('change',function(){
+        if($(this).val().length){
+            console.log($(this).val().length)
+            $('#start_date').prop('disabled',false)
+        }else{
+            $('#start_date').val('')
+            $('#end_date').val('')
+            $('#start_date').prop('disabled',true)
+            $('#end_date').prop('disabled',true)
+        }
+    })
+
+    // ~~~ end date enables only when start date selected ~~~
+    $('#start_date').on('change',function(){
+        if($(this).val().length){
+            $('#end_date').prop('disabled',false)
+        }else{
+            $('#end_date').prop('disabled',true)
+            $('#end_date').val('')
+        }
+    })
+
+    // ~~~ add button click for modal display ~~~
+    $('#add-button').on('click',function(){
+        $('#id_sku_type').val('')
+        $('#modal-submit-button').prop('disabled',true);
+    })
+
+    // ~~~ Add Button pop-up Submit button ~~~
+    $('#id_sku_type').on('click',function(){
+        if($(this).val().length != 0){
+            $('#modal-submit-button').prop('disabled',false);
+        }else{
+            $('#modal-submit-button').prop('disabled',true);
+        }
+    })
+
+    // ~~~ SKU type on change ~~~
+    $('select[name="sku_type"]').on('change', function(){    
+        console.log($(this).val());    
+        var sku_type = $(this).val()
+        if(sku_type){
+            $('#id_rma_number').prop('disabled',true);
+            $('#id_rma_number').val('')
+            if (sku_type == "sku_part"){
+                $('#id_sku').prop('disabled',false);
+            }else{
+                $('#id_sku').prop('disabled',true);
+            }
+        }else{
+            $('#id_rma_number').prop('disabled',false);
+        }    
+    });
+
+    $('#id_date_type').on('change',function(){
+        console.log($(this).val());
+
+    })
+
+    $('#apply_button').on('click',function(){
+        var date_type = $('#id_date_type').val();
+        var start_date = $('#start_date').val();
+        var end_date = $('#end_date').val()
+        var start_split = start_date.split('-')
+        var end_split = end_date.split('-')
+        console.log(start_split);
+        if(start_split[0].length > 4 || end_split[0].length > 4 || start_date > end_date){
+            console.log('Error..!!');
+            toastr.error('Please enter valid dates.')
+        }else{
+            console.log("Start date = "+start_date+"End date = "+end_date);
+            if(date_type){
+                if(start_date){
+                    if(end_date){
+                        $('#filter-form').submit();
+                    }else{
+                        toastr.error('Please select an end date','SKU');
+                        console.log('error..!!');
+                    }
+                }else{
+                    toastr.error('Please select an start date','SKU');
+                }
+            }else{
+                $('#filter-form').submit();
+            }
+        }        
+    })
+</script>
+{% endblock %}

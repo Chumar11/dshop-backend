@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div id="content_div" class="set-content">
+    <div class="AddContainerPartsView">
+        <div data-v-5ff097ed="" class="AddContainerParts">
+            <div data-v-5ff097ed="" class="row breadcrumb-bar">
+                <div data-v-5ff097ed="" align="left" class="col-4">
+                    <h1 data-v-5ff097ed="">Add SKU Container</h1>
+                </div>
+                <div data-v-5ff097ed="" class="col-8">
+                    <div data-v-5ff097ed="" class="page-header float-end">
+                        <div data-v-5ff097ed="" class="page-title">
+                            <ol data-v-5ff097ed="" class="breadcrumb text-right">
+                                <li data-v-5ff097ed=""><a data-v-5ff097ed="" href="{% url 'home' %}" class="dashboard">Dashboard</a></li>
+                                <li data-v-5ff097ed="" class="active">Add SKU Container</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <form data-v-5ff097ed="" method="post">
+                {% csrf_token %}
+                <div data-v-5ff097ed="" class="row">
+                    <div data-v-5ff097ed="" class="col-12 col-sm-12 col-lg-6">
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_container_name">Container Name <span data-v-5ff097ed="">*</span></label>
+                            {{ form.container_name }}
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_part_number">Part Number</label>
+                            {{ form.part_number }}
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_sku_template">SKU Template</label>
+                            <div data-v-5ff097ed="" class="ui fluid search selection dropdown">
+                                <i class="dropdown icon"></i>
+                                {{ form.sku_template }}
+                                <div data-vss-custom-attr="" class="text default">Select SKU Template</div>
+                                <!-- Placeholder menu options (replace with dynamic data if needed) -->
+                                <div tabindex="-1" class="menu hidden" style="display: none;">
+                                    {% for part in form.sku_template.field.queryset %}
+                                        <div data-vss-custom-attr="" class="item">
+                                            id:{{ part.id }}, Template name:{{ part.part_name }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_status">Status</label>
+                            <select data-v-5ff097ed="" class="browser-default custom-select">
+                                {{ form.status }}
+                            </select>
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_warehouse">Warehouse</label>
+                            <select data-v-5ff097ed="" class="browser-default custom-select">
+                                {{ form.warehouse }}
+                            </select>
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_comments">Comments</label>
+                            <div data-v-5ff097ed="" class="quill-editor ql-editor" name="comments">
+                                {{ form.comments }}
+                            </div>
+                        </div>
+                    </div>
+                    <div data-v-5ff097ed="" class="col-12 col-sm-12 col-lg-6">
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_location">Location</label>
+                            {{ form.location }}
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" for="id_rma_number">RMA Number</label>
+                            <div data-v-5ff097ed="" class="ui fluid search selection dropdown">
+                                <i class="dropdown icon"></i>
+                                {{ form.rma_number }}
+                                <div data-vss-custom-attr="" class="text default">Select RMA</div>
+                                <!-- Placeholder menu options (replace with dynamic data if needed) -->
+                                <div tabindex="-1" class="menu hidden" style="display: none;">
+                                    {% for rma in form.rma_number.field.queryset %}
+                                        <div data-vss-custom-attr="" class="item">
+                                            Id: {{ rma.id }}, RmaId: {{ rma.rma_id }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div data-v-5ff097ed="" class="form-group">
+                            <label data-v-5ff097ed="" class="col-form-label">
+                                {{ form.spare_container_flag.label_tag }}
+                                {{ form.spare_container_flag }}
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div data-v-5ff097ed="" align="left" class="partButton">
+                    <a data-v-5ff097ed="" href="{% url 'spare_parts_list' %}" class="btn btn-primary mr-1">Back</a>
+                    <button data-v-5ff097ed="" type="submit" class="btn btn-primary mr-1">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

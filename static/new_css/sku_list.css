@@ -1,0 +1,145 @@
+a:hover{
+    color: black !important;
+}
+
+/* .odd > th {
+    font-weight: 100 !important;
+}
+.even > th {
+    font-weight: 100 !important;
+} */
+
+#filter-head{
+    color: #3B5957;
+    text-shadow: 0px 1px 0px rgba(255,255,255,.3), 0px -1px 0px rgba(0,0,0,.7);
+    margin-top: 0px !important;
+}
+
+
+.jumbotron{
+    padding: 1rem 2rem !important;
+    background-color:#868e95;
+    margin-left: 3%;
+    margin-right: 1.5%;
+}
+
+.error_message{
+    display: none;
+    color: red;
+    font-size: 12px;
+    font-family: ubuntu;
+}
+
+.Unselect{
+    border-radius: 0.25em;
+    float: right;
+    padding: 2.25px;
+    font-size: 9px;
+    margin-top: 3%;
+}
+
+.label-white{
+    color: white;
+}
+
+.add-button-custom{
+    float: right !important;
+    margin-bottom:2%;
+    margin-right: 1.5%;
+}
+
+#info-message{
+    margin-bottom: 2%;
+    font-family: ubuntu;
+    color: red;
+}
+
+/* one */
+#skuListTable_filter{
+    margin-top: 2%;
+    margin-right: 0.2%;
+}
+
+#skuListTable_info{
+    display: inline-block;
+}
+#skuListTable_paginate{
+    display: inline-block;
+    float: right;
+}
+
+/* Two */
+
+#skuPartList_filter{
+    margin-top: 2%;
+    margin-right: 0.2%;
+}
+
+#skuPartList_info{
+    display: inline-block;
+}
+#skuPartList_paginate{
+    display: inline-block;
+    float: right;
+}
+
+/* three */
+#skuContainerList_filter{
+    margin-right: 0.2%;
+    margin-top: 2%;
+}
+
+#skuContainerList_info{
+    display: inline-block;
+}
+#skuContainerList_paginate{
+    display: inline-block;
+    float: right;
+}
+
+/* four */
+#skuNormalList_filter{
+    margin-top: 2%;
+    margin-right: 1%;
+}
+
+#skuNormalList_info{
+    display: inline-block;
+}
+#skuNormalList_paginate{
+    display: inline-block;
+    float: right;
+}
+
+#skuNormalList{ 
+    width: 100% !important;
+}
+#skuListTable { 
+    width: 100% !important;
+}
+#skuContainerList { 
+    width: 100% !important;
+}
+#skuPartList{ 
+    width: 100% !important;
+}
+
+.dt-button-collection-title{
+    display: none !important;
+}
+
+.tableth{
+    font-weight: normal !important;
+}
+
+th{
+    font-weight: normal !important;
+}
+
+.thead-dark th{
+    font-weight: bold !important;
+}
+
+.table-responsive{
+    overflow: visible !important;
+}

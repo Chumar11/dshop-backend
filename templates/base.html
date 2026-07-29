@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Dshop App{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    {% load static %}
+    <link rel="shortcut icon" href="{% static 'images/favicon_logo.png' %}" type="image/x-icon">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    
+    {% block extra_head %}{% endblock %}
+</head>
+
+{% if request.user.is_superuser %}
+<body>
+    <!-- Left Panel -->
+
+    <aside id="left-panel" class="left-panel">
+        <nav class="navbar navbar-expand-sm navbar-default">
+
+            <div class="navbar-header">
+                <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#main-menu" aria-controls="main-menu" aria-expanded="false" aria-label="Toggle navigation">
+                    <i class="fa fa-bars"></i>
+                </button>
+                <a class="navbar-brand" href="/"><img src="{% static 'images/logo.png' %}" height="35" alt="Logo"></a>
+                <a class="navbar-brand hidden" href="/"><img src="{% static 'images/favicon_logo.png' %}" alt="Favicon Logo"></a>
+            </div>
+
+            <div id="main-menu" class="main-menu collapse navbar-collapse">
+                <ul class="nav navbar-nav">
+                    <li>
+                        <a href="/dashboard"> <i class="menu-icon fa fa-dashboard"></i>Dashboard</a>
+                    </li>
+
+                    <li class="menu-item-has-children dropdown">
+                        <a class="dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="sparePartsDropdown"> <i class="menu-icon fa fa-cogs"></i>Spare Parts</a>
+                        <ul class="sub-menu children dropdown-menu" aria-labelledby="sparePartsDropdown">
+                            <li><i class="fa fa-bar-chart"></i><a href="/" >Template Controller</a></li>
+                            <li><i class="menu-icon fa fa-briefcase"></i><a href="{% url 'spare_parts_list' %}">Container Controller</a></li>
+                        </ul>
+                    </li>
+
+                    <li>
+                        <a href="{% url 'sku:sku-list' %}"> <i class="menu-icon fa fa-envelope-square"></i>SKU</a>
+                    </li>
+
+                    <h3 class="menu-title">Forms</h3><!-- /.menu-title -->
+                    {% if request.user.is_superuser %}
+
+					<h3 class="menu-title">Applications</h3><!-- /.menu-title -->
+
+                    {% endif %}
+
+                    {% if request.user.is_superuser %}
+                    <h3 class="menu-title">Settings</h3><!-- /.menu-title -->
+
+                    {% endif %}
+                </ul>
+            </div>
+            <!-- /.navbar-collapse -->
+        </nav>
+    </aside><!-- /#left-panel -->
+
+    <!-- Left Panel -->
+
+    <div id="right-panel" class="right-panel">
+
+        <!-- Header-->
+        <header id="header" class="header">
+            <div class="header-menu">
+
+                <div class="col-sm-7">
+                    <a id="menuToggle" class="menutoggle pull-left"><i class="fa fa fa-tasks"></i></a>
+					<div id="google_translate_element"></div>
+                </div>
+				
+                <div class="col-sm-5">
+                    <div class="user-area dropdown float-end">
+                          Hi {{ user.username }}!
+							<!-- <a href="{% url 'logout' %}" class="btn btn-danger rounded"><i class="fa fa-power-off fa-lg"></i>&nbsp;Logout</a> -->
+                            <form method="post" action="{% url 'logout' %}" class="logout-form">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger rounded"><i class="fa fa-power-off fa-lg"></i>&nbsp;Logout</button>
+                            </form>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </header><!-- /header -->
+        <!-- Header-->
+
+
+		{% block body %}
+		{% endblock %}
+    </div>
+
+    <div class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}
+        {% endblock %}
+    </div>
+
+    <!-- Optional JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+
+{% else %}
+<body class="bg-dark">
+<center>
+    <p></p>
+    <img class="align-content" src="{% static 'images/logo.png' %}" height="50" alt="Logo">
+    <p class="text-success">Welcome to Dshop </p>
+    <p class="text-danger">You are not logged in</p>
+    <a class="btn btn-success btn-xl text-uppercase js-scroll-trigger" href="{% url 'login' %}">Login</a>
+</center>
+</body>
+{% endif %}
+
+</html>

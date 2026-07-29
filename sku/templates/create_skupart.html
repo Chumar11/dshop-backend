@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+{% block body %}
+{% load crispy_forms_tags %}
+{% load static %}
+
+<script src="https://code.jquery.com/jquery-3.4.1.js"></script>
+<link rel="stylesheet" href="{% static 'new_css/create_sku.css' %}">
+<div class="container">
+    <div class="lds-ring" style="display:none;"><div></div><div></div><div></div><div></div></div>    
+    <div id="cont">
+        <div class="row">
+            <div class="col-4">
+                <h1 style="font-size:18px;padding-top:5%;">Add SKU Part</h1>
+            </div>
+            <div class="col-8">
+                <div class="page-header float-end">
+                    <div class="page-title">
+                        <ol class="breadcrumb text-right">
+                            <li><a href="/">Dashboard</a></li>
+                            <li class="active">Add SKU Part</li>                                
+                        </ol>
+                    </div>
+                </div>
+            </div>  
+        </div>
+        <form action="" method="POST" enctype="multipart/form-data" id="form-id">{% csrf_token %}
+            <div class="row">
+                <div class="col-6">
+                    {{form.part_name | as_crispy_field}}
+
+                </div>
+            </div>
+            <div class="error_message" id="name_error">Part Name is required.</div>
+            <div class="row">
+                <div class="col-6">
+                    {{form.price | as_crispy_field}}
+
+                </div>
+            </div>
+            <div class="error_message" id="amount_error">Price is required.</div>
+            <div class="row">
+                <div class="col-6">
+                    {{form.part_images | as_crispy_field}}
+                </div>
+            </div>
+            <div class="error_message" id="images_error">Please Upload image.</div>
+            <div class="row">
+                <div class="col-6">
+                    {{form.comments | as_crispy_field}}
+                </div>
+            </div>
+            <div class="error_message" id="comments_error">Comments is required.</div>
+            <div class="row">
+                <div class="col-6" id="container_div">
+                    <!-- <button id="unselectbtn" type="button" class="btn btn-primary">Select All</button> -->
+                    {{form.container | as_crispy_field}}
+                    {{ form.media }}
+                </div>
+            </div> 
+            <!--  ~~~~~ A part can be a sub part of another part ~~~~~ -->
+            <div class="row">
+                <div class="col-6" id="container_div">
+                    <button id="unselectbtn_part" type="button" class="btn btn-primary">Select All</button>
+                    {{form.part | as_crispy_field}}
+                    {{ form.media }}
+                </div>
+            </div> 
+            <div style="margin-top: 2%">
+                <a href="/sku/sku-list/">
+                    <button type="button" id="back-button" class="btn btn-primary rounded" >Back</button>
+                </a>
+                <button type="button" onclick="SubmitButton()" id="submit-button" class="btn btn-primary rounded">Submit</button>
+            </div>    
+        </form>    
+    </div>
+</div>        
+<script>
+    $(document).ready(function(){
+        toastr.options = {
+                "closeButton": false,
+                "debug": false,
+                "newestOnTop": false,
+                "progressBar": false,
+                "positionClass": "toast-bottom-right",
+                "preventDuplicates": false,
+                "onclick": null,
+                "showDuration": "2000",
+                "hideDuration": "1000",
+                "timeOut": "2000",
+                "extendedTimeOut": "1000",
+                "showEasing": "swing",
+                "hideEasing": "linear",
+                "showMethod": "fadeIn",
+                "hideMethod": "fadeOut"
+            };
+    })
+    function SubmitButton(){
+        var name = $('#id_part_name').val()
+        var amount = $('#id_price').val().length
+        var images = $('#id_part_images').val()
+        var comments = $('#id_comments').val()
+        // var container = $("#container").val().length
+        console.log('Name = '+name+" amount = "+amount+" images ="+images+" comments ="+comments);
+        if(name && amount && images && comments && amount > 0 && amount < 1000000000 ){
+            $('#form-id').submit()
+        }
+        else{
+            if(!name ){
+                $('#name_error').show()
+            }else{
+                $('#name_error').hide()
+            }
+            if(!amount){
+                $('#amount_error').html('Price is required.')
+                $('#amount_error').show()
+            }else if(amount > 10){
+                $('#amount_error').html('Price entered is to high.')
+                $('#amount_error').show()
+            }else{
+                $('#amount_error').hide()
+            }
+            if(!images){
+                $('#images_error').show()
+            }else{
+                $('#images_error').hide()
+            }
+            if(!comments){
+                $('#comments_error').show()
+            }else{
+                $('#comments_error').hide()
+            }
+        }
+    }
+    // select all and unselect all button ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    // $('#unselectbtn').on('click',function(){
+    //     console.log($('#unselectbtn').html())
+    //     if($('#unselectbtn').html() == "Unselect All"){
+    //         $.each($("#container option:selected"), function () {
+    //             $(this).prop('selected', false);
+    //             var selected_length = $("#container").val().length;
+    //             console.log("Length = "+selected_length)
+    //         });
+    //         $('#unselectbtn').html("Select All");
+    //         toastr.success('Unselected All Containers.', 'SKU');
+    //         $('.select2-selection__rendered').empty();
+    //     }else{
+    //         console.log('else');
+    //         $('.select2-selection__rendered').empty();
+    //         $('#container option').prop('selected', true);
+    //         toastr.success('Selected All Containers.', 'SKU');
+    //         $('#unselectbtn').html("Unselect All");
+    //     }
+
+    // });
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    // select all and unselect all button ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    $('#unselectbtn_part').on('click',function(){
+        console.log($('#unselectbtn_part').html())
+        if($('#unselectbtn_part').html() == "Unselect All"){
+            $.each($("#part option:selected"), function () {
+                $(this).prop('selected', false);
+                var selected_length = $("#part").val().length;
+                console.log("Length = "+selected_length)
+            });
+            $('#unselectbtn_part').html("Select All");
+            toastr.success('Unselected All Parts.', 'SKU');
+            $('.select2-selection__rendered').empty();
+        }else{
+            console.log('else');
+            $('.select2-selection__rendered').empty();
+            $('#part option').prop('selected', true);
+            toastr.success('Selected All Parts.', 'SKU');
+            $('#unselectbtn_part').html("Unselect All");
+        }
+
+    });
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    //  button html change on UL change.!
+    $('.select2-selection__rendered').on('DOMSubtreeModified', function(event) {
+        // console.log($('#container').val().length)
+        var parts_length = $('#container').val().length;
+        if (parts_length == 0){
+            $('#unselectbtn').html("Select All");
+        }else{
+            $('#unselectbtn').html("Unselect All");
+        }
+    })
+    $(window).click(function() {
+        var parts_length = $('#part').val().length;
+        console.log(parts_length)
+        if (parts_length == 0){
+            $('#unselectbtn_part').html("Select All");
+        }else{
+            $('#unselectbtn_part').html("Unselect All");
+        }
+    })
+
+    $('#id_price').on('keydown',function(event){
+        var price_len = $(this).val();
+        var k = event ? event.which : window.event.keyCode;
+        if(price_len > 1000000000 && k != 8){
+            console.log(price_len);
+            event.preventDefault();
+        }
+    })
+    $('#id_part_name').on('keydown',function(event){
+        var k = event ? event.which : window.event.keyCode;
+        console.log(k)
+        var name_len = $('#id_part_name').val().length;
+        if (k == 32 && name_len == 0) event.preventDefault();
+    })
+</script>
+{% endblock %}

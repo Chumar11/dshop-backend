@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div id="content_div" class="set-content">
+    <div class="AddContainerPartsView">
+        <div class="AddContainerParts">
+            <div class="row breadcrumb-bar">
+                <div align="left" class="col-4">
+                    <h1>Add SKU Container</h1>
+                </div>
+                <div class="col-8">
+                    <div class="page-header float-end">
+                        <div class="page-title">
+                            <ol class="breadcrumb text-right">
+                                <li><a href="{% url 'home' %}" class="dashboard">Dashboard</a></li>
+                                <li class="active">Spare Parts List</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-sm-12 col-lg-12">
+                    <div class="table-style qtyParts">
+                        <div data-v-46173776="" class="card">
+                            <div data-v-46173776="" class="card-header">
+                                Spare Parts Overview
+                            </div>
+                            <div data-v-46173776="" class="card-body">
+                                <div class="table-topscroll">
+                                    <div class="scroll-div1" style="width: 784px;"></div>
+                                </div>
+                                <div data-v-46173776="" class="vbt-table-wrapper table-responsive">
+                                    <table data-v-46173776="" class="table">
+                                        <thead data-v-46173776="">
+                                            <tr data-v-46173776="">
+                                                <th data-v-46173776="" class="vbt-column-header text-center">
+                                                    Part ID
+                                                </th>
+                                                <th class="vbt-column-header text-center">
+                                                    SKU
+                                                </th>
+                                                <th class="vbt-column-header text-center">
+                                                    Part Name
+                                                </th>
+                                                <th class="vbt-column-header text-center">
+                                                    Stock
+                                                </th>
+                                                <th class="vbt-column-header text-center">
+                                                    Quantity
+                                                </th>
+                                                <th class="vbt-column-header text-center">
+                                                    Status
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody data-v-46173776="">
+                                            {% for part in spare_parts %}
+                                            <tr data-v-46173776="">
+                                                <td >{{ part.part_id }}</td>
+                                                <td >{{ part.sku }}</td>
+                                                <td >{{ part.part_name|default:"N/A" }}</td>
+                                                <td >{{ part.stock }}</td>
+                                                <td >{{ part.quantity|default:0 }}</td>
+                                                <td >{{ part.status|default:"N/A" }}</td>
+                                            </tr>
+                                            {% empty %}
+                                            <tr data-v-46173776="">
+                                                <td colspan="6">
+                                                    No spare parts available.
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <div class="row">
+                                    <div class="col-md-6"></div>
+                                    <div class="col-md-6">
+                                        <div class="text-right justify-content-center">
+                                            {% if page_obj.has_previous %}
+                                                <a href="?page=1" class="btn btn-outline-primary">&laquo; First</a>
+                                                <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-outline-primary">Previous</a>
+                                            {% endif %}
+                                            <span class="current">
+                                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                                            </span>
+                                            {% if page_obj.has_next %}
+                                                <a href="?page={{ page_obj.next_page_number }}" class="btn btn-outline-primary">Next</a>
+                                                <a href="?page={{ page_obj.paginator.num_pages }}" class="btn btn-outline-primary">Last &raquo;</a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div data-v-5ff097ed"" align="left" class="partButton">
+                <a data-v-5ff097ed"" href="{% url 'home' %}" class="btn btn-primary mr-1">Back</a>
+                <a data-v-5ff097ed"" href="{% url 'container_form' %}" class="btn btn-primary mr-1">Add Container</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

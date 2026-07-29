@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block content %}
+
+<div class="breadcrumbs">
+	<div class="col-sm-4">
+		<div class="page-header float-left">
+			<div class="page-title">
+				<h1>Dashboard</h1>
+			</div>
+		</div>
+	</div>
+	<div class="col-sm-8">
+		<div class="page-header float-end">
+			<div class="page-title">
+				<ol class="breadcrumb text-right">
+					<li class="active">Dashboard</li>
+				</ol>
+			</div>
+		</div>
+	</div>
+</div>
+
+
+<div class="content mt-3">
+	<div class="col-sm-12">
+		<div class="alert  alert-success alert-dismissible fade show">
+			<p class="text-success text-center">Welcome to Dshop Dashboard. You can perform manifest containers and back-orders.
+				Products, orders and customers data can be updated from neto.</p>
+		</div>
+	</div>
+</div>
+
+
+<div class="content mt-3">
+	{% if request.user.is_superuser %}
+		<div class="col-md-4 col-sm-12">
+				<div class="card" style="height: 300px;">
+				<div class="card-body">
+					<a href="/"  class="card-title display-4">Spare Parts</a>
+					<div class="card-text">
+						
+						<p class="text-success"> </p>
+						<p class="text-success">Number of spare containers: <strong><a href="{% url 'spare_parts_list' %}">View Spare Parts List</a></strong></p>
+						<p class="text-success">Number of template containers: <strong>{{ container_loading_count }}</strong></p>
+					</div>
+				</div>
+			</div>
+		</div>
+	{% endif %}
+</div>
+
+{% endblock %}

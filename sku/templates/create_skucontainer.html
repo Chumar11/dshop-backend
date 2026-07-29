@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block body %}
+{% load crispy_forms_tags %}
+{% load static %}
+
+<script src="https://code.jquery.com/jquery-3.4.1.js"></script>
+<link rel="stylesheet" href="{% static 'new_css/create_sku.css' %}">
+<div class="container">
+    <div class="lds-ring" style="display:none;"><div></div><div></div><div></div><div></div></div>    
+    <div id="cont">
+        <div class="row">
+            <div class="col-4">
+                <h1 style="font-size:18px;padding-top:5%;">Add SKU Container</h1>
+            </div>
+            <div class="col-8">
+                <div class="page-header float-end">
+                    <div class="page-title">
+                        <ol class="breadcrumb text-right">
+                            <li><a href="/">Dashboard</a></li>
+                            <li class="active">Add SKU Container</li>                                
+                        </ol>
+                    </div>
+                </div>
+            </div>  
+        </div>
+        <form action="" method="POST" id="form-id">{% csrf_token %}
+        <div class="row">
+            <div class="col-6">
+                {{form.container_name | as_crispy_field}}
+                <div class="error_message" style="margin-top: -3%;" id="contaier_error">Container Name is required.</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-6">
+                {{form.product | as_crispy_field}}
+                <div class="error_message" style="margin-top: -3%;" id="product_error">Product Name is required.</div>
+            </div>
+        </div>
+        <div style="margin-top: 2%">
+            <a href="/sku/sku-list/">
+                <button type="button" id="back-button" class="btn btn-primary rounded" >Back</button>
+            </a>
+            <button type="button" onclick="SubmitButton()" class="btn btn-primary rounded" id="submit-button">Submit</button>
+        </div>
+        </form>
+    </div>
+</div>        
+<script>
+    function SubmitButton(){
+        console.log('Submit button click--found');
+        var name = $('#id_container_name').val()
+        var product = $('#id_product').val()
+        if (name && product){
+            $('#form-id').submit();
+        }else{
+            if(!name){
+                $('#contaier_error').show();
+            }else{
+                $('#contaier_error').hide();
+            }
+            if(!product){
+                $('#product_error').show();
+            }else{
+                $('#product_error').hide();
+            }
+        }
+    }
+    $('#id_container_name').on('keydown',function(event){
+        var k = event ? event.which : window.event.keyCode;
+        var name_len = $('#id_container_name').val().length;
+        if (k == 32 && name_len == 0) event.preventDefault();
+    })  
+</script>
+{% endblock %}
