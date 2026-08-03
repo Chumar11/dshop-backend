@@ -1,0 +1,11 @@
+project_id = "dshop-backend"
+
+[functions.shopify-product-sync]
+verify_jwt = false
+
+[functions.shopify-order-sync]
+verify_jwt = false
+
+[functions.shopify-rma-sync]
+verify_jwt = false
+
