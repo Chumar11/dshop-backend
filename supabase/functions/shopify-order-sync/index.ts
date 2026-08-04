@@ -19,6 +19,7 @@ import {
 
 const JOB_NAME = "shopify-order-sync";
 const CUTOFF = new Date("2025-02-18T14:00:00.000Z"); // 2025-02-19 00:00 Australia/Brisbane
+const BATCH_SIZE = 5;
 
 const ORDERS_QUERY = `
   query Orders($first: Int!, $after: String, $query: String!) {
@@ -83,6 +84,14 @@ type OrderNode = {
   transactions?: Array<{ id?: string; gateway?: string | null; kind?: string | null; status?: string | null; amountSet?: { shopMoney?: { amount?: string } }; processedAt?: string | null }>;
 };
 
+type BatchCheckpoint = {
+  store_key: string;
+  window_start: string;
+  window_end: string;
+  next_cursor: string | null;
+  accumulated_counts: SyncCounts;
+};
+
 function addressFields(prefix: "ship" | "bill", address: Address | null | undefined): Record<string, unknown> {
   const value = address ?? {};
   return {
@@ -111,33 +120,77 @@ function warehouseForOrder(store: ShopifyStore, order: OrderNode): WarehouseMapp
 }
 
 async function deleteOldChildren(supabase: SupabaseClient, orderId: string): Promise<void> {
-  const detached = await supabase
-    .from("dashboard_orders")
-    .update({ order_line_id: null, order_payment_id: null, sticky_note_id: null })
-    .eq("order_id", orderId);
-  assertNoError(detached.error, `Detach old order relationships ${orderId}`);
-  for (const table of ["dashboard_orderline", "dashboard_extraoptions", "dashboard_orderpayment", "dashboard_stickynotes", "dashboard_ebay"]) {
-    const removed = await supabase.from(table).delete().eq("order_id", orderId);
-    assertNoError(removed.error, `Delete old ${table} rows for ${orderId}`);
-  }
+  const cleared = await supabase.rpc("clear_shopify_order_children", { p_order_id: orderId });
+  assertNoError(cleared.error, `Clear old order children ${orderId}`);
 }
 
 async function ensureOrderList(supabase: SupabaseClient, orderId: string, storeName: string): Promise<void> {
-  const old = await supabase
-    .from("orders_orderlist")
-    .select("id")
-    .eq("order_id", orderId)
-    .eq("store", storeName)
-    .maybeSingle();
-  assertNoError(old.error, `Read order list ${orderId}`);
-  if (!old.data) {
-    const inserted = await supabase.from("orders_orderlist").insert({
+  const saved = await supabase.from("orders_orderlist").upsert({
       order_id: orderId.slice(0, 32),
       store: storeName,
       imported_at: new Date().toISOString(),
-    });
-    assertNoError(inserted.error, `Create order list ${orderId}`);
-  }
+    }, { onConflict: "store,order_id", ignoreDuplicates: true });
+  assertNoError(saved.error, `Ensure order list ${orderId}`);
+}
+
+function mergeCounts(left: SyncCounts, right: SyncCounts): SyncCounts {
+  const merged: SyncCounts = { ...left };
+  for (const [key, value] of Object.entries(right)) merged[key] = (merged[key] ?? 0) + value;
+  return merged;
+}
+
+async function getOrCreateBatch(
+  supabase: SupabaseClient,
+  storeKey: string,
+  windowStart: string,
+  windowEnd: string,
+): Promise<BatchCheckpoint> {
+  const existing = await supabase
+    .from("shopify_order_sync_batches")
+    .select("store_key,window_start,window_end,next_cursor,accumulated_counts")
+    .eq("store_key", storeKey)
+    .maybeSingle();
+  assertNoError(existing.error, `Read order batch checkpoint ${storeKey}`);
+  if (existing.data) return existing.data as BatchCheckpoint;
+
+  const created = await supabase.from("shopify_order_sync_batches").insert({
+    store_key: storeKey,
+    window_start: windowStart,
+    window_end: windowEnd,
+    next_cursor: null,
+    accumulated_counts: {},
+  }).select("store_key,window_start,window_end,next_cursor,accumulated_counts").single();
+  assertNoError(created.error, `Create order batch checkpoint ${storeKey}`);
+  return created.data as BatchCheckpoint;
+}
+
+async function finishPartialBatch(
+  supabase: SupabaseClient,
+  storeKey: string,
+  runToken: string,
+  nextCursor: string,
+  counts: SyncCounts,
+): Promise<void> {
+  const checkpoint = await supabase.from("shopify_order_sync_batches").update({
+    next_cursor: nextCursor,
+    accumulated_counts: counts,
+    updated_at: new Date().toISOString(),
+  }).eq("store_key", storeKey);
+  assertNoError(checkpoint.error, `Save order batch cursor ${storeKey}`);
+
+  const released = await supabase.from("shopify_sync_state").update({
+    locked_until: null,
+    run_token: null,
+    last_status: "partial",
+    last_error: null,
+    last_counts: { ...counts, batchPending: 1 },
+    updated_at: new Date().toISOString(),
+  }).eq("job_name", JOB_NAME).eq("store_key", storeKey).eq("run_token", runToken);
+  assertNoError(released.error, `Release partial order batch ${storeKey}`);
+
+  const queued = await supabase.rpc("enqueue_shopify_order_sync", { p_store_key: storeKey });
+  assertNoError(queued.error, `Queue next order batch ${storeKey}`);
+  log("info", "sync_batch_queued", { job: JOB_NAME, store: storeKey, requestId: queued.data, counts });
 }
 
 async function syncOrder(supabase: SupabaseClient, store: ShopifyStore, order: OrderNode, counts: SyncCounts): Promise<void> {
@@ -199,34 +252,43 @@ async function syncOrder(supabase: SupabaseClient, store: ShopifyStore, order: O
     orderFields.email_send = false;
     orderFields.feedback_mail_sent = false;
   }
-  const saved = await supabase.from("dashboard_orders").upsert(orderFields, { onConflict: "order_id" });
-  assertNoError(saved.error, `Upsert order ${orderId}`);
+  const saved = existing.data
+    ? await supabase.from("dashboard_orders").update(orderFields).eq("id", existing.data.id)
+    : await supabase.from("dashboard_orders").insert(orderFields);
+  assertNoError(saved.error, `${existing.data ? "Update" : "Create"} order ${orderId}`);
   counts[existing.data ? "ordersUpdated" : "ordersCreated"]++;
 
   await deleteOldChildren(supabase, orderId);
   const warehouse = warehouseForOrder(store, order);
-  let firstLineId: number | null = null;
-  for (const edge of order.lineItems?.edges ?? []) {
-    const item = edge.node;
-    let firstOptionId: number | null = null;
+  const items = (order.lineItems?.edges ?? []).map((edge) => edge.node);
+  const optionRows: Array<Record<string, unknown>> = [];
+  const firstOptionOffsetByLine = new Map<number, number>();
+  items.forEach((item, lineIndex) => {
     for (const option of item.customAttributes ?? []) {
       if (!option.key || option.value === null || option.value === undefined) continue;
-      const insertedOption = await supabase
-        .from("dashboard_extraoptions")
-        .insert({ order_id: orderId, name: option.key, value: String(option.value).slice(0, 50) })
-        .select("id")
-        .single();
-      assertNoError(insertedOption.error, `Create line option ${orderId}`);
-      firstOptionId ??= insertedOption.data.id;
-      counts.options++;
+      if (!firstOptionOffsetByLine.has(lineIndex)) firstOptionOffsetByLine.set(lineIndex, optionRows.length);
+      optionRows.push({ order_id: orderId, name: option.key, value: String(option.value).slice(0, 50) });
     }
+  });
+
+  let optionIds: Array<{ id: number }> = [];
+  if (optionRows.length) {
+    const insertedOptions = await supabase.from("dashboard_extraoptions").insert(optionRows).select("id");
+    assertNoError(insertedOptions.error, `Create line options ${orderId}`);
+    optionIds = insertedOptions.data ?? [];
+    if (optionIds.length !== optionRows.length) throw new Error(`Option insert count mismatch for ${orderId}`);
+    counts.options += optionRows.length;
+  }
+
+  const lineRows = items.map((item, lineIndex) => {
     const taxLine = item.taxLines?.at(-1);
     const fulfilled = item.fulfillmentStatus?.toLowerCase() === "fulfilled"
       ? item.quantity ?? 0
       : item.fulfillableQuantity === null || item.fulfillableQuantity === undefined
       ? null
       : (item.quantity ?? 0) - item.fulfillableQuantity;
-    const insertedLine = await supabase.from("dashboard_orderline").insert({
+    const optionOffset = firstOptionOffsetByLine.get(lineIndex);
+    return {
       order_id: orderId,
       order_line_id: gid(item.id),
       sku: item.sku ?? "",
@@ -246,11 +308,16 @@ async function syncOrder(supabase: SupabaseClient, store: ShopifyStore, order: O
       external_system_identifier: "Shopify",
       external_order_reference: orderId,
       external_order_line_reference: gid(item.id),
-      extra_options_id: firstOptionId,
-    }).select("id").single();
-    assertNoError(insertedLine.error, `Create order line ${orderId}/${gid(item.id)}`);
-    firstLineId ??= insertedLine.data.id;
-    counts.lines++;
+      extra_options_id: optionOffset === undefined ? null : optionIds[optionOffset]?.id ?? null,
+    };
+  });
+
+  let firstLineId: number | null = null;
+  if (lineRows.length) {
+    const insertedLines = await supabase.from("dashboard_orderline").insert(lineRows).select("id");
+    assertNoError(insertedLines.error, `Create order lines ${orderId}`);
+    firstLineId = insertedLines.data?.[0]?.id ?? null;
+    counts.lines += lineRows.length;
   }
 
   let paymentId: number | null = null;
@@ -299,22 +366,28 @@ async function syncStore(supabase: SupabaseClient, store: ShopifyStore): Promise
   }
   const counts: SyncCounts = { ordersCreated: 0, ordersUpdated: 0, lines: 0, payments: 0, options: 0, notes: 0, pages: 0 };
   try {
-    let cursor: string | null = null;
-    do {
-      const data = await shopifyGraphql<{
-        orders: { edges: Array<{ node: OrderNode }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
-      }>(store, ORDERS_QUERY, {
-        first: 50,
-        after: cursor,
-        query: `updated_at:>=${claim.last_run} AND updated_at:<${runStartedAt}`,
-      });
-      for (const edge of data.orders.edges) await syncOrder(supabase, store, edge.node, counts);
-      counts.pages++;
-      cursor = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
-    } while (cursor);
-    await finishSync(supabase, JOB_NAME, store.key, runToken, "success", runStartedAt, counts, null);
-    log("info", "sync_complete", { job: JOB_NAME, store: store.key, counts });
-    return counts;
+    const batch = await getOrCreateBatch(supabase, store.key, claim.last_run, runStartedAt);
+    const data = await shopifyGraphql<{
+      orders: { edges: Array<{ node: OrderNode }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+    }>(store, ORDERS_QUERY, {
+      first: BATCH_SIZE,
+      after: batch.next_cursor,
+      query: `updated_at:>='${batch.window_start}' AND updated_at:<'${batch.window_end}'`,
+    });
+    for (const edge of data.orders.edges) await syncOrder(supabase, store, edge.node, counts);
+    counts.pages = 1;
+    const totalCounts = mergeCounts(batch.accumulated_counts ?? {}, counts);
+
+    if (data.orders.pageInfo.hasNextPage && data.orders.pageInfo.endCursor) {
+      await finishPartialBatch(supabase, store.key, runToken, data.orders.pageInfo.endCursor, totalCounts);
+      return { ...totalCounts, batchPending: 1 };
+    }
+
+    const removedBatch = await supabase.from("shopify_order_sync_batches").delete().eq("store_key", store.key);
+    assertNoError(removedBatch.error, `Remove completed order batch ${store.key}`);
+    await finishSync(supabase, JOB_NAME, store.key, runToken, "success", batch.window_end, totalCounts, null);
+    log("info", "sync_complete", { job: JOB_NAME, store: store.key, counts: totalCounts });
+    return { ...totalCounts, batchPending: 0 };
   } catch (error) {
     const message = safeError(error);
     await finishSync(supabase, JOB_NAME, store.key, runToken, "failed", claim.last_run, counts, message).catch((finishError) =>
@@ -330,9 +403,18 @@ Deno.serve(async (req) => {
     const rejected = authorizeCron(req);
     if (rejected) return rejected;
     const supabase = getAdminClient();
+    const requestBody = await req.json().catch(() => ({})) as { storeKey?: unknown };
+    const requestedStoreKey = typeof requestBody.storeKey === "string" ? requestBody.storeKey.trim() : "";
+    const configuredStores = getStores();
+    const stores = requestedStoreKey
+      ? configuredStores.filter((store) => store.key === requestedStoreKey)
+      : configuredStores;
+    if (requestedStoreKey && stores.length === 0) {
+      return jsonResponse({ error: `Unknown Shopify store key: ${requestedStoreKey}` }, 400);
+    }
     const results = [];
     let failed = false;
-    for (const store of getStores()) {
+    for (const store of stores) {
       try {
         results.push({ store: store.key, counts: await syncStore(supabase, store) });
       } catch (error) {
