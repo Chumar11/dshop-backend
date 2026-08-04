@@ -10,14 +10,66 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import configparser
+import os
 from pathlib import Path
-import configparser, os
+
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+IS_VERCEL = os.getenv("VERCEL") == "1"
 
 config = configparser.RawConfigParser()
-config.read(os.path.join(BASE_DIR, "settings.ini"))
+settings_ini_content = os.getenv("SETTINGS_INI_CONTENT")
+
+try:
+    if settings_ini_content is not None:
+        if not settings_ini_content.strip():
+            raise ImproperlyConfigured("SETTINGS_INI_CONTENT cannot be empty.")
+        config.read_string(settings_ini_content)
+    else:
+        if IS_VERCEL:
+            raise ImproperlyConfigured(
+                "SETTINGS_INI_CONTENT is required on Vercel."
+            )
+        settings_ini_path = BASE_DIR / "settings.ini"
+        if not settings_ini_path.is_file():
+            raise ImproperlyConfigured(
+                f"Missing local settings file: {settings_ini_path}. "
+                "Copy settings.ini.example to settings.ini and add local values."
+            )
+        config.read(settings_ini_path, encoding="utf-8")
+except configparser.Error as exc:
+    raise ImproperlyConfigured(f"Invalid settings.ini configuration: {exc}") from exc
+
+
+def config_value(section, option, fallback=""):
+    return config.get(section, option, fallback=fallback).strip()
+
+
+def parse_bool(value, setting_name):
+    normalized = str(value).strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(
+        f"{setting_name} must be one of: true, false, 1, 0, yes, no, on, off."
+    )
+
+
+def environment_bool(name, fallback):
+    value = os.getenv(name)
+    return fallback if value is None else parse_bool(value, name)
+
+
+def comma_separated(value):
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def environment_list(name, fallback):
+    value = os.getenv(name)
+    return comma_separated(fallback if value is None else value)
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -27,44 +79,70 @@ config.read(os.path.join(BASE_DIR, "settings.ini"))
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-*utg^@-x9snnsxg$5&&w^w7(9dbmok=b0w$sojt870p4%uu@_e'
+# Environment variables take precedence. The ignored settings.ini remains the
+# local-development fallback.
+environment_secret_key = os.getenv("DJANGO_SECRET_KEY")
+if IS_VERCEL and not environment_secret_key:
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY is required on Vercel.")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+SECRET_KEY = environment_secret_key or config_value(
+    "DJANGO_SETTINGS",
+    "SECRET_KEY",
+)
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is required. For local development, set it in the "
+        "environment or in [DJANGO_SETTINGS] SECRET_KEY in settings.ini."
+    )
 
-ALLOWED_HOSTS = [
-    # "13.237.99.157",
-    # "127.0.0.1"
-    "http://localhost:5173",
-    "34.224.222.86",
-    "localhost",
-    "127.0.0.1",
-    "api.dshop.mncapps.com",   # backend domain
-    "dshop.mncapps.com",       # frontend domain
-    "54.87.43.21",
-    "18.215.162.111",
-]
+DEBUG = environment_bool(
+    "DJANGO_DEBUG",
+    False if IS_VERCEL else config.getboolean(
+        "DJANGO_SETTINGS",
+        "DEBUG",
+        fallback=True,
+    ),
+)
 
-CSRF_TRUSTED_ORIGINS=[
-    # "https://13.237.99.157",
-    # "http://13.237.99.157"
-      "http://34.224.222.86",
-      "http://localhost:5173",
-      "https://dshop.mncapps.com",       # frontend (HTTPS)
-      "http://dshop.mncapps.com",        # frontend (HTTP)
-      "https://api.dshop.mncapps.com",   # backend
-      "http://api.dshop.mncapps.com",
-      "https://54.87.43.21",
-      "http://54.87.43.21",
-      "https://18.215.162.111",
-      "http://18.215.162.111",
-]
+ALLOWED_HOSTS = environment_list(
+    "DJANGO_ALLOWED_HOSTS",
+    config_value(
+        "DJANGO_SETTINGS",
+        "ALLOWED_HOSTS",
+        fallback="localhost,127.0.0.1",
+    ),
+)
+if IS_VERCEL and ".vercel.app" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(".vercel.app")
+
+CSRF_TRUSTED_ORIGINS = environment_list(
+    "CSRF_TRUSTED_ORIGINS",
+    config_value(
+        "DJANGO_SETTINGS",
+        "CSRF_TRUSTED_ORIGINS",
+        fallback="http://localhost:5173,http://localhost:8000",
+    ),
+)
+if IS_VERCEL and "https://*.vercel.app" not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+
+CORS_ALLOWED_ORIGINS = environment_list(
+    "CORS_ALLOWED_ORIGINS",
+    config_value(
+        "DJANGO_SETTINGS",
+        "CORS_ALLOWED_ORIGINS",
+        fallback="http://localhost:5173",
+    ),
+)
 CORS_ALLOW_CREDENTIALS = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = 'Lax'
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = IS_VERCEL and not DEBUG
+SECURE_HSTS_SECONDS = 3600 if IS_VERCEL and not DEBUG else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_AGE = 86400
 SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
@@ -139,6 +217,16 @@ WSGI_APPLICATION = 'dshopdash.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+database_options = {}
+if config.getboolean("DATABASE_SETTINGS", "SSL", fallback=True):
+    database_options["sslmode"] = "require"
+if config.getboolean(
+    "DATABASE_SETTINGS",
+    "DISABLE_PREPARED_STATEMENTS",
+    fallback=True,
+):
+    database_options["prepare_threshold"] = None
+
 DATABASES = {
     'default': {
         'ENGINE': config.get("DATABASE_SETTINGS", "ENGINE"),
@@ -147,6 +235,12 @@ DATABASES = {
         'PASSWORD': config.get("DATABASE_SETTINGS", "PASSWORD"),
         'HOST': config.get("DATABASE_SETTINGS", "HOST"),
         'PORT': config.get("DATABASE_SETTINGS", "PORT"),
+        'CONN_MAX_AGE': config.getint(
+            "DATABASE_SETTINGS",
+            "CONN_MAX_AGE",
+            fallback=0,
+        ),
+        'OPTIONS': database_options,
     }
 }
 
@@ -186,8 +280,9 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -214,7 +309,8 @@ CELERY_TASK_SOFT_TIME_LIMIT = 60*25
 
 # Logging Settings
 LOG_DIR = Path(BASE_DIR) / 'logs'
-LOG_DIR.mkdir(exist_ok=True)
+if not IS_VERCEL:
+    LOG_DIR.mkdir(exist_ok=True)
 
 LOGGING = {
     'version': 1,
@@ -342,21 +438,6 @@ CORS_ALLOW_HEADERS = [
     'x-requested-with',
     'content-range'
 ]
-CORS_ALLOWED_ORIGINS = [
-    # "http://13.237.99.157",        # API server
-      "http://localhost:5173",       # React dev server
-      "http://34.224.222.86",
-      "https://dshop.mncapps.com",       # frontend (HTTPS)
-      "http://dshop.mncapps.com",        # frontend (HTTP)
-      "https://api.dshop.mncapps.com",   # backend
-      "http://api.dshop.mncapps.com",
-      "https://54.87.43.21",
-      "https://18.215.162.111",
-      "http://18.215.162.111",
-
-]
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
 
@@ -387,6 +468,11 @@ if STORAGE_PROVIDER not in SUPPORTED_STORAGE_PROVIDERS:
     raise ImproperlyConfigured(
         f"Invalid STORAGE_PROVIDER '{STORAGE_PROVIDER}'. "
         f"Supported values are: {supported}."
+    )
+if IS_VERCEL and STORAGE_PROVIDER == "local":
+    raise ImproperlyConfigured(
+        "STORAGE_PROVIDER cannot be 'local' on Vercel. Use 'supabase' or 'aws' "
+        "so uploaded files are stored outside the function filesystem."
     )
 
 STORAGES = {

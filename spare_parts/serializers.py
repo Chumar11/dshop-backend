@@ -1180,7 +1180,7 @@ class SpecialSpareContainerEditSerializer(serializers.ModelSerializer):
                 for images in parts_images:
                     # print(f"url - {images.part_image.name}")
                     if images.part_image.name != "":
-                        image_list.append(images.part_image.name)
+                        image_list.append(storage_url(images.part_image.name))
                 part['images'] = image_list  # parts_images.part_image.name
         return parts_list
 
@@ -1341,7 +1341,7 @@ class PartReportDetailsSerializer(serializers.ModelSerializer):
             for image in parts_images:
                 if image:
                     if image.part_image.name != "":
-                        img_url = image.part_image.name
+                        img_url = storage_url(image.part_image.name)
                         image_list.append(img_url)
             return image_list
         else:
