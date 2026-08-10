@@ -595,7 +595,6 @@ OLLAMA_TIMEOUT = int(
         fallback=180,
     )
 )
-
 OLLAMA_THINK = environment_bool(
     "OLLAMA_THINK",
     config.getboolean(
