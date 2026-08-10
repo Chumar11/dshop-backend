@@ -166,6 +166,7 @@ INSTALLED_APPS = [
 
     # dshop apps
     'accounts',
+    'ai_assistant',
     'crispy_bootstrap5',
     'crispy_forms',
     'dashboard',
@@ -567,5 +568,39 @@ else:
         },
     }
 
+# Ollama local AI settings
+OLLAMA_BASE_URL = os.getenv(
+    "OLLAMA_BASE_URL",
+    config_value(
+        "OLLAMA_SETTINGS",
+        "BASE_URL",
+        fallback="http://127.0.0.1:11434",
+    ),
+).strip().rstrip("/")
 
+OLLAMA_MODEL = os.getenv(
+    "OLLAMA_MODEL",
+    config_value(
+        "OLLAMA_SETTINGS",
+        "MODEL",
+        fallback="qwen3-vl:2b",
+    ),
+).strip()
 
+OLLAMA_TIMEOUT = int(
+    os.getenv("OLLAMA_TIMEOUT")
+    or config.getint(
+        "OLLAMA_SETTINGS",
+        "TIMEOUT",
+        fallback=180,
+    )
+)
+
+OLLAMA_THINK = environment_bool(
+    "OLLAMA_THINK",
+    config.getboolean(
+        "OLLAMA_SETTINGS",
+        "THINK",
+        fallback=False,
+    ),
+)

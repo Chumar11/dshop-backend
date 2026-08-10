@@ -27,6 +27,7 @@ urlpatterns = [
     # path('accounts/', include('users.urls')),
     path('accounts/', include('accounts.urls', namespace='accounts')),
     path('accounts/', include('django.contrib.auth.urls')), 
+    path('ai/', include('ai_assistant.urls', namespace='ai_assistant')),
     path('dashboard/', include('dashboard.urls', namespace='dashboard')),
     path('sku/', include('sku.urls', namespace='sku')),
     path('spareparts/', include('spare_parts.urls')),

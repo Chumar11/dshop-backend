@@ -49,8 +49,25 @@ type ProductNode = {
   updatedAt?: string | null;
   status?: string | null;
   publishedAt?: string | null;
-  variants?: { edges?: Array<{ node: { id: string; sku?: string | null; inventoryItem?: { id?: string }; price?: string | null } }> };
-  images?: { edges?: Array<{ node: { src?: string | null; url?: string | null; altText?: string | null } }> };
+  variants?: {
+    edges?: Array<{
+      node: {
+        id: string;
+        sku?: string | null;
+        inventoryItem?: { id?: string };
+        price?: string | null;
+      };
+    }>;
+  };
+  images?: {
+    edges?: Array<{
+      node: {
+        src?: string | null;
+        url?: string | null;
+        altText?: string | null;
+      };
+    }>;
+  };
 };
 
 async function ensureShippingIdentifier(
@@ -87,7 +104,10 @@ async function ensureShippingIdentifier(
     }));
     const linked = await supabase
       .from("shipping_shippingidentifier_carrier_rates")
-      .upsert(links, { onConflict: "shippingidentifier_id,carrierrates_id", ignoreDuplicates: true });
+      .upsert(links, {
+        onConflict: "shippingidentifier_id,carrierrates_id",
+        ignoreDuplicates: true,
+      });
     assertNoError(linked.error, "Attach carrier rates");
   }
   const updated = await supabase
@@ -110,7 +130,10 @@ async function upsertCategory(
     .maybeSingle();
   assertNoError(existing.error, "Read product category");
   if (existing.data) {
-    const updated = await supabase.from("dashboard_categories").update({ active: true }).eq("id", existing.data.id);
+    const updated = await supabase
+      .from("dashboard_categories")
+      .update({ active: true })
+      .eq("id", existing.data.id);
     assertNoError(updated.error, "Update product category");
     return existing.data;
   }
@@ -126,17 +149,24 @@ async function upsertCategory(
 async function syncVariant(
   supabase: SupabaseClient,
   product: ProductNode,
-  variant: NonNullable<NonNullable<ProductNode["variants"]>["edges"]>[number]["node"],
+  variant: NonNullable<
+    NonNullable<ProductNode["variants"]>["edges"]
+  >[number]["node"],
   counts: SyncCounts,
 ): Promise<void> {
   const variantId = gid(variant.id);
   const inventoryId = variantId || gid(variant.inventoryItem?.id);
   const sku = variant.sku?.trim() || variantId;
-  if (!sku || !inventoryId) throw new Error(`Product ${gid(product.id)} has a variant without an ID/SKU`);
+  if (!sku || !inventoryId)
+    throw new Error(
+      `Product ${gid(product.id)} has a variant without an ID/SKU`,
+    );
 
   const title = product.title?.trim() || "";
   const productType = product.productType?.trim() || "Uncategorized";
-  const isActive = product.status ? product.status.toLowerCase() === "active" : Boolean(product.publishedAt);
+  const isActive = product.status
+    ? product.status.toLowerCase() === "active"
+    : Boolean(product.publishedAt);
   const productFields: Record<string, unknown> = {
     sku,
     inventory_id: inventoryId,
@@ -146,7 +176,8 @@ async function syncVariant(
   };
   if (title) productFields.name = title;
   if (product.vendor) productFields.brand = product.vendor;
-  if (variant.price !== null && variant.price !== undefined) productFields.default_price = money(variant.price);
+  if (variant.price !== null && variant.price !== undefined)
+    productFields.default_price = money(variant.price);
   if (product.createdAt) {
     productFields.date_added = product.createdAt;
     productFields.date_added_utc = product.createdAt;
@@ -169,7 +200,12 @@ async function syncVariant(
     .single();
   assertNoError(saved.error, `Upsert product ${sku}`);
   counts[existing.data ? "productsUpdated" : "productsCreated"]++;
-  await ensureShippingIdentifier(supabase, saved.data.product_id, title || sku, saved.data.shipping_identifier_id);
+  await ensureShippingIdentifier(
+    supabase,
+    saved.data.product_id,
+    title || sku,
+    saved.data.shipping_identifier_id,
+  );
 
   const settingsFields: Record<string, unknown> = {
     sku,
@@ -181,7 +217,11 @@ async function syncVariant(
   if (title) settingsFields.name = title;
   if (product.vendor) settingsFields.supplier = product.vendor;
   if (product.createdAt) settingsFields.date_added = product.createdAt;
-  const oldSettings = await supabase.from("dashboard_productsettings").select("product_id").eq("sku", sku).maybeSingle();
+  const oldSettings = await supabase
+    .from("dashboard_productsettings")
+    .select("product_id")
+    .eq("sku", sku)
+    .maybeSingle();
   assertNoError(oldSettings.error, `Read product settings ${sku}`);
   if (!oldSettings.data) {
     settingsFields.advertising_status = "current";
@@ -195,12 +235,15 @@ async function syncVariant(
 
   const category = await upsertCategory(supabase, productType);
   if (category) {
-    const relation = await supabase.from("dashboard_productcategories").upsert({
-      sku,
-      inventory_id: inventoryId,
-      category_id: category.id,
-      category_name: category.category_name,
-    }, { onConflict: "sku,category_id" });
+    const relation = await supabase.from("dashboard_productcategories").upsert(
+      {
+        sku,
+        inventory_id: inventoryId,
+        category_id: category.id,
+        category_name: category.category_name,
+      },
+      { onConflict: "sku,category_id" },
+    );
     assertNoError(relation.error, `Upsert product/category relation ${sku}`);
     counts.categories++;
   }
@@ -224,32 +267,54 @@ async function syncVariant(
       timestamp: "",
     };
     const imageResult = oldImage.data
-      ? await supabase.from("dashboard_images").update(imageFields).eq("id", oldImage.data.id)
+      ? await supabase
+          .from("dashboard_images")
+          .update(imageFields)
+          .eq("id", oldImage.data.id)
       : await supabase.from("dashboard_images").insert(imageFields);
     assertNoError(imageResult.error, `Save product image ${sku}`);
     counts.images++;
   }
 }
 
-async function syncStore(supabase: SupabaseClient, store: ShopifyStore): Promise<SyncCounts | null> {
+async function syncStore(
+  supabase: SupabaseClient,
+  store: ShopifyStore,
+): Promise<SyncCounts | null> {
   const runToken = crypto.randomUUID();
   const runStartedAt = new Date().toISOString();
-  const claim = await claimSync(supabase, JOB_NAME, store.key, runToken, INITIAL_LAST_RUN);
+  const claim = await claimSync(
+    supabase,
+    JOB_NAME,
+    store.key,
+    runToken,
+    INITIAL_LAST_RUN,
+  );
   if (!claim.acquired) {
     log("warn", "sync_skipped_locked", { job: JOB_NAME, store: store.key });
     return null;
   }
-  const counts: SyncCounts = { productsCreated: 0, productsUpdated: 0, productSettings: 0, categories: 0, images: 0, pages: 0 };
+  const counts: SyncCounts = {
+    productsCreated: 0,
+    productsUpdated: 0,
+    productSettings: 0,
+    categories: 0,
+    images: 0,
+    pages: 0,
+  };
   try {
     let cursor: string | null = null;
     const updatedAfter = minusMinutes(claim.last_run, 60);
     do {
       const data = await shopifyGraphql<{
-        products: { edges: Array<{ node: ProductNode }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+        products: {
+          edges: Array<{ node: ProductNode }>;
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
       }>(store, PRODUCTS_QUERY, {
         first: 250,
         after: cursor,
-        query: `updated_at:>${updatedAfter} AND updated_at:<${runStartedAt}`,
+        query: "status:active",
       });
       for (const edge of data.products.edges) {
         for (const variant of edge.node.variants?.edges ?? []) {
@@ -257,17 +322,46 @@ async function syncStore(supabase: SupabaseClient, store: ShopifyStore): Promise
         }
       }
       counts.pages++;
-      cursor = data.products.pageInfo.hasNextPage ? data.products.pageInfo.endCursor : null;
+      cursor = data.products.pageInfo.hasNextPage
+        ? data.products.pageInfo.endCursor
+        : null;
     } while (cursor);
-    await finishSync(supabase, JOB_NAME, store.key, runToken, "success", runStartedAt, counts, null);
+    await finishSync(
+      supabase,
+      JOB_NAME,
+      store.key,
+      runToken,
+      "success",
+      runStartedAt,
+      counts,
+      null,
+    );
     log("info", "sync_complete", { job: JOB_NAME, store: store.key, counts });
     return counts;
   } catch (error) {
     const message = safeError(error);
-    await finishSync(supabase, JOB_NAME, store.key, runToken, "failed", claim.last_run, counts, message).catch((finishError) =>
-      log("error", "sync_finish_failed", { job: JOB_NAME, store: store.key, error: safeError(finishError) })
+    await finishSync(
+      supabase,
+      JOB_NAME,
+      store.key,
+      runToken,
+      "failed",
+      claim.last_run,
+      counts,
+      message,
+    ).catch((finishError) =>
+      log("error", "sync_finish_failed", {
+        job: JOB_NAME,
+        store: store.key,
+        error: safeError(finishError),
+      }),
     );
-    log("error", "sync_failed", { job: JOB_NAME, store: store.key, error: message, counts });
+    log("error", "sync_failed", {
+      job: JOB_NAME,
+      store: store.key,
+      error: message,
+      counts,
+    });
     throw error;
   }
 }
@@ -281,7 +375,10 @@ Deno.serve(async (req) => {
     let failed = false;
     for (const store of getStores()) {
       try {
-        results.push({ store: store.key, counts: await syncStore(supabase, store) });
+        results.push({
+          store: store.key,
+          counts: await syncStore(supabase, store),
+        });
       } catch (error) {
         failed = true;
         results.push({ store: store.key, error: safeError(error) });
@@ -293,4 +390,3 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: safeError(error) }, 500);
   }
 });
-
